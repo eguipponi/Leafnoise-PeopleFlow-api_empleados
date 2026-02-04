@@ -1,0 +1,256 @@
+PeopleFlow ➡️
+API de Gestión de Empleados con Flask + MongoDB
+
+--------------------------------------------------
+# Requisitos previos
+--------------------------------------------------
+- Python 3.9+ (recomendado)
+- MongoDB instalado y corriendo en tu máquina o en un contenedor Docker
+- Postman (opcional, para pruebas de endpoints)
+
+--------------------------------------------------
+# Instalación del entorno
+--------------------------------------------------
+1. Clonar el repositorio:
+   git clone https://github.com/tuusuario/peopleflow.git
+   cd peopleflow
+
+2. Crear entorno virtual:
+   python3 -m venv venv
+
+3. Activar entorno:
+   - Linux/Mac:
+     source venv/bin/activate
+   - Windows (PowerShell):
+     venv\Scripts\activate
+
+4. Instalar dependencias:
+   pip install flask pymongo
+
+5. Guardar dependencias en requirements.txt:
+   pip freeze > requirements.txt
+
+6. Instalar JWT:
+   pip install PyJWT flask-bcrypt
+
+7. Instalar pytest para pruebas unitarias:
+   pip install pytest
+
+--------------------------------------------------
+# Configuración de MongoDB
+--------------------------------------------------
+1. Asegúrate de que MongoDB esté corriendo:
+   mongod
+   o si usás Docker:
+   docker run -d -p 27017:27017 --name mongodb mongo
+
+2. Configurá la conexión en config.py:
+   from pymongo import MongoClient
+   from datetime import datetime
+
+   client = MongoClient("mongodb://localhost:27017/")
+   db = client["peopleflow"]
+   empleados_collection = db["empleados"]
+
+   # Lunes de referencia para reportes semanales
+   lunes_referencia = datetime(2024, 3, 4)
+
+--------------------------------------------------
+# Ejecutar la API
+--------------------------------------------------
+1. Levantar el servidor Flask:
+   python app.py
+   o
+   flask run --debug
+
+2. Acceder a la API:
+   http://127.0.0.1:5000/
+
+--------------------------------------------------
+# Endpoints disponibles
+--------------------------------------------------
+/empleados          [POST]   Crear un nuevo empleado
+                    JSON: nombre, apellido, email, puesto, salario, fecha_ingreso
+
+/empleados          [GET]    Listar empleados con filtros y paginación
+                    Query: puesto, page, limit
+
+/empleados/<id>     [GET]    Obtener un empleado por ID
+                    Path: id
+
+/empleados/<id>     [PUT]    Actualizar un empleado por ID
+                    Path: id, JSON con campos a actualizar
+
+/empleados/<id>     [DELETE] Eliminar un empleado por ID
+                    Path: id
+
+/empleados/masivo   [POST]   Carga masiva de empleados
+                    JSON: array de empleados
+
+/reporte/salarios   [GET]    Generar reporte semanal en CSV
+                    Query: semana (int)
+
+--------------------------------------------------
+# Pruebas con Postman
+--------------------------------------------------
+Crear empleado (POST):
+URL: http://127.0.0.1:5000/empleados
+Body (JSON):
+{
+  "nombre": "Juan",
+  "apellido": "Perez",
+  "email": "juan@mail.com",
+  "puesto": "Developer",
+  "salario": 50000,
+  "fecha_ingreso": "2024-03-04"
+}
+
+Listar empleados (GET):
+URL: http://127.0.0.1:5000/empleados?puesto=Developer&page=1&limit=5
+
+Reporte semanal (GET):
+URL: http://127.0.0.1:5000/reporte/salarios?semana=0
+
+--------------------------------------------------
+# Docker (opcional)
+--------------------------------------------------
+1. Dockerfile:
+   FROM python:3.10-slim
+   WORKDIR /app
+   COPY requirements.txt .
+   RUN pip install -r requirements.txt
+   COPY . .
+   CMD ["python", "app.py"]
+
+2. docker-compose.yml:
+   version: "3.8"
+   services:
+     api:
+       build: .
+       ports:
+         - "5000:5000"
+       depends_on:
+         - mongodb
+     mongodb:
+       image: mongo
+       ports:
+         - "27017:27017"
+
+3. Levantar servicios:
+   docker-compose up --build
+
+--------------------------------------------------
+# Notas
+--------------------------------------------------
+- La página de bienvenida (/) lista automáticamente las rutas disponibles.
+- El reporte de salarios se genera en formato CSV y se descarga directamente.
+- Podés cambiar el lunes_referencia en config.py para ajustar la semana base de los reportes.
+
+# EXTRAS
+
+--------------------------------------------------
+# Autenticación con JWT
+--------------------------------------------------
+Todas las rutas de la API (excepto `/login`) requieren autenticación mediante **JWT (JSON Web Token)**.
+
+1. **Login**
+   - Endpoint: `POST http://127.0.0.1:5000/login`
+   - Body (JSON):
+     ```json
+     {
+       "username": "admin",
+       "password": "1234"
+     }
+     ```
+   - Respuesta:
+     ```json
+     {
+       "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+     }
+     ```
+
+2. **Uso del token**
+   - Copiar el valor de `token`.
+   - En cada request protegida, agregar el header:
+     ```
+     Authorization: Bearer <token>
+     ```
+
+--------------------------------------------------
+# JWT en Postman
+--------------------------------------------------
+Para automatizar el uso del token en Postman:
+
+1. **Guardar token en variable de entorno**
+   - En la request `/login`, ir a la pestaña **Tests** y pegar:
+     ```javascript
+     try {
+         let data = pm.response.json();
+         if (data.token) {
+             pm.environment.set("jwt_token", data.token);
+             console.log("Token guardado:", data.token);
+         }
+     } catch (e) {
+         console.log("La respuesta no es JSON válido:", e);
+     }
+     ```
+
+   - Esto guarda el token en la variable `jwt_token` del environment activo.
+
+2. **Usar token en otras requests**
+   - En cualquier request protegida (`/empleados`, `/reporte/salarios`, etc.), agregar en **Headers**:
+     ```
+     Key: Authorization
+     Value: Bearer {{jwt_token}}
+     ```
+
+3. **Exportar colección y environment**
+   - Exportá tu colección de rutas y el environment desde Postman.
+   - Compartí ambos archivos (`.postman_collection.json` y `.postman_environment.json`) para que otros puedan importar y probar la API con autenticación automática.
+
+--------------------------------------------------
+# Flujo de prueba
+--------------------------------------------------
+1. Ejecutar `/login` → guarda el token en `jwt_token`.
+2. Ejecutar `/empleados` o `/reporte/salarios` → el header usa automáticamente `Authorization: Bearer {{jwt_token}}`.
+3. Todas las rutas protegidas funcionan sin necesidad de copiar/pegar manualmente el token.
+
+
+--------------------------------------------------
+# Tests unitarios con Pytest
+--------------------------------------------------
+La API incluye un conjunto de **tests unitarios** para validar las rutas principales utilizando `pytest`.
+
+### Qué se prueba
+- **/login**
+  - Caso exitoso: credenciales correctas devuelven un token JWT.
+  - Caso fallido: credenciales incorrectas devuelven error 401.
+- **/empleados**
+  - Listado de empleados protegido con JWT.
+  - Se valida que la respuesta incluya los campos esperados (`empleados`, `total`, `page`, `limit`).
+- **/reporte/salarios**
+  - Generación de reporte semanal en formato CSV.
+  - Se valida que el endpoint responda con código 200 y contenido tipo `text/csv`.
+
+### Cómo ejecutar los tests
+1. Instalar dependencias de testing:
+   pip install pytest pytest-flask
+
+2. Ejecutar los tests desde la raíz del proyecto:
+   pytest -v
+
+### Qué se espera
+Todos los tests deben pasar en verde
+
+- Ejemplo de salida:
+    tests/test_auth.py::test_login_ok PASSED
+    tests/test_auth.py::test_login_fail PASSED
+    tests/test_empleados.py::test_obtener_empleados PASSED
+    tests/test_reportes.py::test_reporte_salarios PASSED
+
+--------------------------------------------------
+# Notas
+--------------------------------------------------
+- Si el test de `/reporte/salarios` falla por el header `Content-Type`, ajustar la aserción para aceptar `text/csv; charset=utf-8`.
+- Se recomienda usar un `SECRET_KEY` largo (mínimo 32 caracteres) para evitar warnings de seguridad en JWT.
+- Los tests usan el cliente de Flask en modo `testing`, por lo que no requieren levantar el servidor manualmente.
