@@ -12,8 +12,7 @@ API de Gestión de Empleados con Flask + MongoDB
 # Instalación del entorno
 --------------------------------------------------
 1. Clonar el repositorio:
-   git clone https://github.com/tuusuario/peopleflow.git
-   cd peopleflow
+   git clone https://github.com/eguipponi/Leafnoise-PeopleFlow-api_empleados.git
 
 2. Crear entorno virtual:
    python3 -m venv venv
